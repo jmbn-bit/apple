@@ -1,0 +1,77 @@
+name: Update Apple Music
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update-apple-music:
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout public repo
+        uses: actions/checkout@v4
+
+      - name: Clone private repo
+        run: |
+          git clone https://x-access-token:${{ secrets.PAT_APPLE_DAILY }}@github.com/tempforjmf-creator/apple-daily.git apple-music-private
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        working-directory: apple-music-private
+        run: npm install
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apple-music-private/package-lock.json', 'apple-music-private/package.json') }}
+
+      - name: Install Playwright
+        working-directory: apple-music-private
+        run: npx playwright install chromium --with-deps --only-shell
+
+      - name: Restore config (if needed)
+        env:
+          APPLE_CONFIG_JSON: ${{ secrets.APPLE_CONFIG_JSON }}
+        run: |
+          if [ -n "$APPLE_CONFIG_JSON" ]; then
+            printf '%s' "$APPLE_CONFIG_JSON" > apple-music-private/config.json
+            node -e "JSON.parse(require('fs').readFileSync('apple-music-private/config.json','utf8')); console.log('config.json valid')"
+          else
+            echo "APPLE_CONFIG_JSON kosong, config.json dilewati"
+          fi
+
+      - name: Copy history files to private repo
+        run: |
+          cp apple-music-history.json apple-music-private/ || true
+          cp apple-music-all-history.json apple-music-private/ || true
+          cp global-history.json apple-music-private/ || true
+
+      - name: Run Apple Music scraper
+        working-directory: apple-music-private
+        run: node generate-apple-music.js
+
+      - name: Copy generated files
+        run: |
+          cp -f apple-music-private/*.json . 2>/dev/null || true
+
+      - name: Commit updated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add apple-music.json
+          git add apple-music-history.json
+          git add apple-music-all-history.json
+          git add global-history.json
+
+          git diff --staged --quiet || git commit -m "update apple music counter"
+
+          git push
