@@ -16,7 +16,7 @@ jobs:
 
       - name: Clone private repo
         run: |
-          git clone https://x-access-token:${{ secrets.PAT_APPLE_DAILY }}@github.com/tempforjmf-creator/apple-daily.git apple-music-private
+          git clone https://x-access-token:${{ secrets.PAT_APPLE_DAILY }}@github.com/jmbn-bit/app.git apple-music-private
 
       - name: Setup Node
         uses: actions/setup-node@v4
